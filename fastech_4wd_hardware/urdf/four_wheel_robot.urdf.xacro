@@ -1,0 +1,242 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="fastech_4wd_robot">
+
+  <!-- ============================================================
+       Launch / xacro arguments
+       ============================================================ -->
+  <xacro:arg name="use_mock" default="false" />
+  <xacro:arg name="rear_drive_mode" default="mirror_front" />
+
+  <!-- Current correct IP mapping -->
+  <xacro:arg name="front_left_ip" default="192.168.0.1" />
+  <xacro:arg name="front_right_ip" default="192.168.0.2" />
+  <xacro:arg name="rear_left_ip" default="192.168.0.3" />
+  <xacro:arg name="rear_right_ip" default="192.168.0.4" />
+
+  <!-- Board IDs used by FASTECH SDK -->
+  <xacro:arg name="front_left_axis_id" default="0" />
+  <xacro:arg name="front_right_axis_id" default="1" />
+  <xacro:arg name="rear_left_axis_id" default="2" />
+  <xacro:arg name="rear_right_axis_id" default="3" />
+
+  <xacro:arg name="default_port" default="2001" />
+
+  <!--
+    This is the effective pulse count per WHEEL revolution.
+
+    If motor is directly connected to wheel:
+      pulses_per_wheel_rev = motor_pulses_per_rev
+
+    If gearbox exists:
+      pulses_per_wheel_rev = motor_pulses_per_rev * gear_ratio
+
+    Examples:
+      direct 4000 pulse/rev motor      -> 4000
+      10:1 gearbox with 4000 ppr motor -> 40000
+      15:1 gearbox with 4000 ppr motor -> 60000
+      30:1 gearbox with 4000 ppr motor -> 120000
+      60:1 gearbox with 4000 ppr motor -> 240000+160000
+      ** (Current) 100:1 gearbox with 4000 ppr motor -> 400000
+
+
+    Start with 4000 if no gearbox.
+    Increase this value if 3000 cm/min command is still too slow.
+  -->
+  <xacro:arg name="pulses_per_wheel_rev" default="100000000" />
+
+  <!-- Kept only because your launch file may still pass this argument.
+       The current C++ code does not use pulses_per_rad. -->
+  <xacro:arg name="pulses_per_rad" default="795774.715" />
+
+  <!-- ============================================================
+       Robot dimensions (Unit: meter)
+       ============================================================ -->
+  <xacro:property name="wheel_radius" value="0.085" />
+  <xacro:property name="wheel_width" value="0.045" />
+  <xacro:property name="wheel_y" value="0.275" />
+  <xacro:property name="front_x" value="0.225" />
+  <xacro:property name="rear_x" value="-0.225" />
+
+  <!-- ============================================================
+       Base link (Only for visualization like rviz) 
+       ============================================================ -->
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0.08" rpy="0 0 0" />
+      <geometry>
+        <box size="0.62 0.42 0.12" />
+      </geometry>
+      <material name="body_gray">
+        <color rgba="0.45 0.45 0.45 1.0" />
+      </material>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0.08" rpy="0 0 0" />
+      <geometry>
+        <box size="0.62 0.42 0.12" />
+      </geometry>
+    </collision>
+
+    <inertial>
+      <origin xyz="0 0 0.08" rpy="0 0 0" />
+      <mass value="30.0" />
+      <inertia
+        ixx="1.0" ixy="0.0" ixz="0.0"
+        iyy="1.0" iyz="0.0"
+        izz="1.0" />
+    </inertial>
+  </link>
+
+  <!-- ============================================================
+       Wheel macro
+       ============================================================ -->
+  <xacro:macro name="wheel" params="prefix x y">
+    <link name="${prefix}_wheel_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="1.57079632679 0 0" />
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}" />
+        </geometry>
+        <material name="wheel_black">
+          <color rgba="0.05 0.05 0.05 1.0" />
+        </material>
+      </visual>
+
+      <collision>
+        <origin xyz="0 0 0" rpy="1.57079632679 0 0" />
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}" />
+        </geometry>
+      </collision>
+
+      <inertial>
+        <mass value="1.0" />
+        <inertia
+          ixx="0.01" ixy="0.0" ixz="0.0"
+          iyy="0.01" iyz="0.0"
+          izz="0.01" />
+      </inertial>
+    </link>
+
+    <joint name="${prefix}_wheel_joint" type="continuous">
+      <parent link="base_link" />
+      <child link="${prefix}_wheel_link" />
+      <origin xyz="${x} ${y} ${wheel_radius}" rpy="0 0 0" />
+      <axis xyz="0 1 0" />
+    </joint>
+  </xacro:macro>
+
+  <!-- ============================================================
+       Wheel links and joints
+       ============================================================ -->
+  <xacro:wheel prefix="front_left"  x="${front_x}" y="${wheel_y}" />
+  <xacro:wheel prefix="front_right" x="${front_x}" y="-${wheel_y}" />
+  <xacro:wheel prefix="rear_left"   x="${rear_x}"  y="${wheel_y}" />
+  <xacro:wheel prefix="rear_right"  x="${rear_x}"  y="-${wheel_y}" />
+
+  <!-- ============================================================
+       ros2_control hardware
+       ============================================================ -->
+  <ros2_control name="FastechPlusE4WD" type="system">
+    <hardware>
+      <plugin>fastech_4wd_hardware/Fastech4WDSystem</plugin>
+
+      <!-- The current C++ mainly uses rear_drive_mode.
+           Other parameters are kept for readability/future use. -->
+      <param name="mock_hardware">$(arg use_mock)</param>
+      <param name="auto_servo_on">true</param>
+      <param name="rear_drive_mode">$(arg rear_drive_mode)</param>
+      <param name="default_port">$(arg default_port)</param>
+
+      <!-- Current AWD scenario:
+           diff_drive_controller controls front wheels.
+           rear_drive_mode=mirror_front makes rear wheels follow front wheels. -->
+    </hardware>
+
+    <!-- ==========================================================
+         Front Left Wheel
+         Main differential-drive left wheel
+         IP: 192.168.0.1
+         ========================================================== -->
+    <joint name="front_left_wheel_joint">
+      <command_interface name="velocity" />
+      <state_interface name="position" />
+      <state_interface name="velocity" />
+
+      <param name="ip">$(arg front_left_ip)</param>
+      <param name="bd_id">$(arg front_left_axis_id)</param>
+      <param name="comm_type">tcp</param>
+
+      <param name="pulses_per_rev">$(arg pulses_per_wheel_rev)</param>
+      <param name="travel_deg_per_motor_rev">360</param>
+
+      <!-- Left side direction (+1 or -1) -->
+      <param name="dir_sign">1</param>
+    </joint>
+
+    <!-- ==========================================================
+         Front Right Wheel
+         Main differential-drive right wheel
+         IP: 192.168.0.2
+         ========================================================== -->
+    <joint name="front_right_wheel_joint">
+      <command_interface name="velocity" />
+      <state_interface name="position" />
+      <state_interface name="velocity" />
+
+      <param name="ip">$(arg front_right_ip)</param>
+      <param name="bd_id">$(arg front_right_axis_id)</param>
+      <param name="comm_type">tcp</param>
+
+      <param name="pulses_per_rev">$(arg pulses_per_wheel_rev)</param>
+      <param name="travel_deg_per_motor_rev">360</param>
+
+      <!-- Right side usually needs opposite sign -->
+      <param name="dir_sign">-1</param>
+    </joint>
+
+    <!-- ==========================================================
+         Rear Left Wheel
+         AWD follower of front_left_wheel_joint
+         IP: 192.168.0.3
+         ========================================================== -->
+    <joint name="rear_left_wheel_joint">
+      <command_interface name="velocity" />
+      <state_interface name="position" />
+      <state_interface name="velocity" />
+
+      <param name="ip">$(arg rear_left_ip)</param>
+      <param name="bd_id">$(arg rear_left_axis_id)</param>
+      <param name="comm_type">tcp</param>
+
+      <param name="pulses_per_rev">$(arg pulses_per_wheel_rev)</param>
+      <param name="travel_deg_per_motor_rev">360</param>
+
+      <!-- Rear left follows front left -->
+      <param name="dir_sign">1</param>
+    </joint>
+
+    <!-- ==========================================================
+         Rear Right Wheel
+         AWD follower of front_right_wheel_joint
+         IP: 192.168.0.4
+         ========================================================== -->
+    <joint name="rear_right_wheel_joint">
+      <command_interface name="velocity" />
+      <state_interface name="position" />
+      <state_interface name="velocity" />
+
+      <param name="ip">$(arg rear_right_ip)</param>
+      <param name="bd_id">$(arg rear_right_axis_id)</param>
+      <param name="comm_type">tcp</param>
+
+      <param name="pulses_per_rev">$(arg pulses_per_wheel_rev)</param>
+      <param name="travel_deg_per_motor_rev">360</param>
+
+      <!-- Rear right follows front right -->
+      <param name="dir_sign">-1</param>
+    </joint>
+  </ros2_control>
+
+</robot>

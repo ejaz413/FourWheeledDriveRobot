@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>fastech_4wd_hardware</name>
+  <version>0.1.0</version>
+  <description>ROS 2 ros2_control package for a four-wheeled Fastech Ethernet mobile robot.</description>
+  <maintainer email="pavetech@example.com">Pavetech</maintainer>
+  <license>Proprietary</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>rclcpp_lifecycle</depend>
+  <depend>hardware_interface</depend>
+  <depend>pluginlib</depend>
+  <depend>controller_manager</depend>
+  <depend>controller_manager_msgs</depend>
+  <depend>joint_state_broadcaster</depend>
+  <depend>diff_drive_controller</depend>
+  <depend>forward_command_controller</depend>
+  <depend>robot_state_publisher</depend>
+  <depend>xacro</depend>
+  <depend>std_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>rclpy</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

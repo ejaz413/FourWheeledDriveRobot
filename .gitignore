@@ -1,0 +1,16 @@
+
+# VS Code generated files
+.vscode/browse.vc.db
+.vscode/ipch/
+.vscode/*.db
+.vscode/*.db-shm
+.vscode/*.db-wal
+
+# ROS 2 / colcon generated folders
+build/
+install/
+log/
+
+# Python cache
+__pycache__/
+*.pyc

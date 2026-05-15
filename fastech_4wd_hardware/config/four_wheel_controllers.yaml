@@ -1,0 +1,76 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 50
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    diff_drive_controller:
+      type: diff_drive_controller/DiffDriveController
+
+    front_left_wheel_controller:
+      type: forward_command_controller/ForwardCommandController
+    front_right_wheel_controller:
+      type: forward_command_controller/ForwardCommandController
+    rear_left_wheel_controller:
+      type: forward_command_controller/ForwardCommandController
+    rear_right_wheel_controller:
+      type: forward_command_controller/ForwardCommandController
+
+
+# Vehicle AWD mode:
+# diff_drive_controller directly commands all 4 wheels.
+# This allows normal AWD driving while keeping individual wheel mode fully independent.
+diff_drive_controller:
+  ros__parameters:
+    left_wheel_names: ["front_left_wheel_joint", "rear_left_wheel_joint"]
+    right_wheel_names: ["front_right_wheel_joint", "rear_right_wheel_joint"]
+
+    wheel_separation: 0.55
+    wheel_radius: 0.085
+
+    use_stamped_vel: true
+    publish_rate: 50.0
+
+    base_frame_id: base_link
+    odom_frame_id: odom
+    enable_odom_tf: true
+
+    cmd_vel_timeout: 0.5
+    open_loop: false
+    position_feedback: true
+
+    linear:
+      x:
+        has_velocity_limits: true
+        max_velocity: 0.50
+        min_velocity: -0.50
+
+    angular:
+      z:
+        has_velocity_limits: true
+        max_velocity: 1.50
+        min_velocity: -1.50
+
+
+# Individual wheel test mode:
+# Each controller commands one wheel only.
+front_left_wheel_controller:
+  ros__parameters:
+    joints: ["front_left_wheel_joint"]
+    interface_name: velocity
+
+front_right_wheel_controller:
+  ros__parameters:
+    joints: ["front_right_wheel_joint"]
+    interface_name: velocity
+
+rear_left_wheel_controller:
+  ros__parameters:
+    joints: ["rear_left_wheel_joint"]
+    interface_name: velocity
+
+rear_right_wheel_controller:
+  ros__parameters:
+    joints: ["rear_right_wheel_joint"]
+    interface_name: velocity

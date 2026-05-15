@@ -1,0 +1,10 @@
+<library path="fastech_4wd_hardware">
+  <class
+    name="fastech_4wd_hardware/Fastech4WDSystem"
+    type="fastech_4wd_hardware::Fastech4WDSystem"
+    base_class_type="hardware_interface::SystemInterface">
+    <description>
+      Four-wheel Fastech Ethernet ros2_control hardware interface.
+    </description>
+  </class>
+</library>
